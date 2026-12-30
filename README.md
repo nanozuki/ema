@@ -27,7 +27,7 @@ pnpm migration:local   # apply migrations to the local D1 database
 pnpm dev --port 5174
 ```
 
-Signing in locally needs an exodus.ing dev server on `http://localhost:5173` started with `TRUSTED_NEXT_ORIGINS=http://localhost:5174`.
+Signing in locally needs an exodus.ing dev server on `http://localhost:5173`. It needs no setting for this site: it lets a sign-in return to any port of `localhost`.
 
 ## Database changes
 
