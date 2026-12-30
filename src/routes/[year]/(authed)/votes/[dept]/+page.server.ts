@@ -1,5 +1,5 @@
 import type { Actions, PageServerLoad } from './$types';
-import { fail } from '@sveltejs/kit';
+import { error, fail } from '@sveltejs/kit';
 import { parseDepartment } from '$lib/domain/entity';
 
 export const load: PageServerLoad = async ({ params, parent, locals }) => {
@@ -59,7 +59,11 @@ function parseForm(data: FormData): VoteForm {
 }
 
 export const actions = {
-  default: async ({ cookies, request, params, locals }) => {
+  default: async ({ request, params, locals }) => {
+    const voter = await locals.getVoter();
+    if (!voter) {
+      error(403, { title: '没有权限', message: '请先登录，并从邀请链接进入后再投票' });
+    }
     const data = await request.formData();
     const form = parseForm(data);
     if ('errors' in form) {
@@ -68,7 +72,7 @@ export const actions = {
 
     const { year, dept } = params;
     const { service } = locals;
-    await service.setVote(cookies, year, dept, form.rankings);
+    await service.setVote(voter, year, dept, form.rankings);
     return;
   },
 } satisfies Actions;

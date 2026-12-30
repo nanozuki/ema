@@ -34,7 +34,11 @@ export const work = sqliteTable(
 export const voter = sqliteTable('voter', {
   id: integer('id').primaryKey(),
   name: text('name').notNull().unique(),
+  // Voters from before exodus.ing sign-in keep their login name and password hash here, so they can be linked to an
+  // exodus.ing account later. A voter created since then has neither: `name` holds a placeholder and
+  // `exodusUserId` identifies them.
   passwordHash: text('password_hash'),
+  exodusUserId: text('exodus_user_id').unique(),
 });
 
 export const vote = sqliteTable(

@@ -1,11 +1,14 @@
 import type { LayoutServerLoad } from './$types';
 import { redirect } from '@sveltejs/kit';
+import { signInUrl } from '$lib/server/exodus';
 
-export const load: LayoutServerLoad = async ({ parent, url }) => {
-  const pd = await parent();
-  if (!pd.voter) {
-    // not logged in
-    redirect(302, `/auth/login?redirect=${encodeURIComponent(url.pathname)}`);
+export const load: LayoutServerLoad = async ({ locals, url }) => {
+  if (!(await locals.getUser())) {
+    redirect(302, signInUrl(locals.exodusUrl, url));
   }
-  return { voter: pd.voter }; // covert { voter?: Voter } to { voter: Voter };
+  const voter = await locals.getVoter();
+  if (!voter) {
+    redirect(302, '/uninvited');
+  }
+  return { voter };
 };

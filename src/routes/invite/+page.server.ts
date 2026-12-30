@@ -1,21 +1,19 @@
 import { Err } from '$lib/domain/errors.js';
-import { env } from '$env/dynamic/private';
+import { localPath, signInUrl } from '$lib/server/exodus';
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
-const InviteKey = env.EMA_INVITE_KEY;
-
-export const load: PageServerLoad = async ({ parent, cookies, url, locals }) => {
+// The invite link makes its visitor a voter. A visitor who is not signed in goes to exodus.ing first and comes back
+// to this same link.
+export const load: PageServerLoad = async ({ url, locals }) => {
   const inviteKey = url.searchParams.get('key');
-  if (inviteKey !== InviteKey) {
+  if (!locals.service.isInviteCodeValid(inviteKey)) {
     throw Err.Invalid('invite key', inviteKey);
   }
-  const { service } = locals;
-  const parentData = await parent();
-  await service.setInvitedToken(cookies, parentData.now);
-  const redirectUrl = url.searchParams.get('redirect');
-  if (redirectUrl) {
-    redirect(302, `/auth/sign_up?redirect=${encodeURIComponent(redirectUrl)}&inviteCode=${inviteKey}`);
+  const user = await locals.getUser();
+  if (!user) {
+    redirect(302, signInUrl(locals.exodusUrl, url));
   }
-  redirect(302, '/auth/sign_up');
+  await locals.service.admitVoter(user);
+  redirect(302, localPath(url.searchParams.get('redirect')));
 };

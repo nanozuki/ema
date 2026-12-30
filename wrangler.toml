@@ -18,6 +18,8 @@ compatibility_flags = [ "nodejs_compat" ]
 # - https://developers.cloudflare.com/pages/functions/bindings/#secrets
 [vars]
 NODE_VERSION = "24.13.0"
+# The site that holds the accounts. EMA forwards the visitor's session cookie to its /auth/session.
+EXODUS_URL = "https://exodus.ing"
 
 # Bind the Workers AI model catalog. Run machine learning models, powered by serverless GPUs, on Cloudflare’s global network
 # Docs: https://developers.cloudflare.com/pages/functions/bindings/#workers-ai

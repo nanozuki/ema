@@ -119,10 +119,11 @@ export function newAwardRank(sortedWorks: Work[]): AwardRank[] {
   return rw;
 }
 
+// Voter is someone allowed to nominate and vote: an exodus.ing user who came in through an invite link.
+// `name` is their exodus.ing display name.
 export interface Voter {
   id: number;
   name: string;
-  hasPassword: boolean;
 }
 
 // hashPassword hashes the password with salt and returns 16-bit string

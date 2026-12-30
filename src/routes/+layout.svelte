@@ -1,7 +1,7 @@
 <script lang="ts">
   import '../app.css';
   let { data, children } = $props();
-  let title = $derived(data.voter ? `Exodus 媒体艺术赏 - ${data.voter.name}` : 'Exodus 媒体艺术赏');
+  let title = $derived(data.user ? `Exodus 媒体艺术赏 - ${data.user.name}` : 'Exodus 媒体艺术赏');
 </script>
 
 <svelte:head>
