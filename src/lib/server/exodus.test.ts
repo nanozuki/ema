@@ -21,6 +21,8 @@ describe('fetchExodusUser', () => {
     const [url, init] = fetch.mock.calls[0];
     expect(String(url)).toBe('https://exodus.test/auth/session');
     expect(new Headers(init?.headers).get('cookie')).toBe('auth_session=id.se%20cret');
+    expect(init?.redirect).toBe('manual');
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 
   test('returns null when exodus.ing does not accept the token', async () => {
@@ -29,6 +31,7 @@ describe('fetchExodusUser', () => {
 
   test.each([
     ['an error status', respond({ user: null }, 502)],
+    ['a redirect', respond({ user: null }, 308)],
     ['a body without a user field', respond({})],
     ['a user without an id', respond({ user: { id: '', username: 'a', name: 'A' } })],
   ])('throws on %s', async (_name, fetch) => {

@@ -1,12 +1,10 @@
 import type { LayoutServerLoad } from './$types';
 
+// Public pages load from here alone, so this asks nothing about the visitor: who they are comes from exodus.ing, and
+// only the pages that need it wait for that.
 export const load: LayoutServerLoad = async ({ locals }) => {
-  const { service } = locals;
-  const [ceremonies, user, voter] = await Promise.all([service.getCeremonies(), locals.getUser(), locals.getVoter()]);
   return {
     now: new Date(),
-    ceremonies,
-    user,
-    voter,
+    ceremonies: await locals.service.getCeremonies(),
   };
 };
