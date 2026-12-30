@@ -1,7 +1,6 @@
 import { env } from '$env/dynamic/private';
 import type { AwardRank, Ceremony, Voter, Work } from '$lib/domain/entity';
 import { newAwardRank, parseDepartment } from '$lib/domain/entity';
-import { Err } from '$lib/domain/errors';
 import type { Department } from '$lib/domain/value';
 import type {
   CeremonyRepository,
@@ -10,24 +9,8 @@ import type {
   VoterRepository,
   WorkRepository,
 } from '$lib/server/adapter';
-import { token } from '$lib/server/token';
-import type { Cookies } from '@sveltejs/kit';
-import * as z from 'zod';
+import type { ExodusUser } from '$lib/server/exodus';
 import { getBangumiSubject } from './bangumi';
-
-const tokens = {
-  voter: token<{ voter: Voter }>(
-    'token',
-    z.object({
-      voter: z.object({
-        id: z.number().gt(0),
-        name: z.string().min(1),
-        hasPassword: z.boolean(),
-      }),
-    }),
-  ),
-  invited: token<{ invited: boolean }>('invited', z.object({ invited: z.boolean() })),
-};
 
 export class Service {
   constructor(
@@ -72,52 +55,21 @@ export class Service {
     return rankedWinnings;
   }
 
-  async getUserByName(username: string): Promise<Voter | undefined> {
-    return await this.voterRepository.findVoter(username);
+  isInviteCodeValid(code: string | null): boolean {
+    const inviteKey = env.EMA_INVITE_KEY;
+    return !!inviteKey && code === inviteKey;
   }
 
-  isInviteCodeValid(code: string): boolean {
-    const InviteKey = env.EMA_INVITE_KEY;
-    return code === InviteKey;
+  // Returns the voter an exodus.ing user is, or undefined when the user has not come in through an invite link.
+  async findVoter(user: ExodusUser): Promise<Voter | undefined> {
+    const id = await this.voterRepository.findVoterIdByExodusUser(user.id);
+    return id === undefined ? undefined : { id, name: user.name };
   }
 
-  async setVoterToken(cookies: Cookies, from: Date, voter: Voter): Promise<void> {
-    return await tokens.voter.setToCookie(from, cookies, { voter });
-  }
-
-  async setInvitedToken(cookies: Cookies, from: Date): Promise<void> {
-    await tokens.invited.setToCookie(from, cookies, { invited: true });
-  }
-
-  async getVoterToken(cookies: Cookies): Promise<Voter | undefined> {
-    const payload = await tokens.voter.getFromCookie(cookies);
-    return payload?.voter;
-  }
-
-  async getInvitedToken(cookies: Cookies): Promise<boolean> {
-    const payload = await tokens.invited.getFromCookie(cookies);
-    return payload?.invited || false;
-  }
-
-  async logInVoter(name: string, password: string, cookies: Cookies): Promise<Voter | undefined> {
-    const voter = await this.voterRepository.verifyPassword(name, password);
-    if (!voter) {
-      return undefined;
-    }
-    await this.setVoterToken(cookies, new Date(), voter);
-    return voter;
-  }
-
-  async setPassword(name: string, password: string, cookies: Cookies): Promise<Voter> {
-    const voter = await this.voterRepository.setPassword(name, password);
-    await this.setVoterToken(cookies, new Date(), voter);
-    return voter;
-  }
-
-  async signUpVoter(name: string, password: string, cookies: Cookies): Promise<Voter> {
-    const voter = await this.voterRepository.createVoter(name, password);
-    await this.setVoterToken(cookies, new Date(), voter);
-    return voter;
+  // Makes an exodus.ing user a voter. The caller checks the invite code first.
+  async admitVoter(user: ExodusUser): Promise<Voter> {
+    const id = await this.voterRepository.ensureVoterForExodusUser(user.id);
+    return { id, name: user.name };
   }
 
   async getVote(year: number, department: Department, voter: Voter): Promise<Work[]> {
@@ -128,13 +80,9 @@ export class Service {
     return vote.rankings;
   }
 
-  async setVote(cookies: Cookies, year: string, dept: string, rankingIds: Map<number, number>): Promise<void> {
+  async setVote(voter: Voter, year: string, dept: string, rankingIds: Map<number, number>): Promise<void> {
     const ceremony = await this.ceremonyRepository.getByYear(parseInt(year));
     const department = parseDepartment(ceremony, dept);
-    const voter = await this.getVoterToken(cookies);
-    if (!voter) {
-      throw Err.NotFound('voter', 'cookie');
-    }
     const rankings = await Promise.all(
       Array.from(rankingIds.entries(), async ([workId, ranking]) => ({
         ...(await this.workRepository.getById(workId))!,

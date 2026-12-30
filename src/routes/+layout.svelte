@@ -1,11 +1,10 @@
 <script lang="ts">
   import '../app.css';
-  let { data, children } = $props();
-  let title = $derived(data.voter ? `Exodus 媒体艺术赏 - ${data.voter.name}` : 'Exodus 媒体艺术赏');
+  let { children } = $props();
 </script>
 
 <svelte:head>
-  <title>{title}</title>
+  <title>Exodus 媒体艺术赏</title>
 </svelte:head>
 
 <div class="w-full pl-6 pr-6 mid:max-w-(--breakpoint-mid) wide:max-w-(--breakpoint-wide) ml-auto mr-auto flex flex-col gap-y-8 py-8">

@@ -20,12 +20,19 @@ export const searchWorksInBangumi = query(
   },
 );
 
+async function requireVoter(locals: App.Locals): Promise<void> {
+  if (!(await locals.getVoter())) {
+    invalid('请先登录，并从邀请链接进入后再提名');
+  }
+}
+
 export const nominateWithBangumiId = form(
   z.object({
     bangumiId: z.string().min(1),
   }),
   async ({ bangumiId }, issue) => {
     const { locals, params } = getRequestEvent();
+    await requireVoter(locals);
     const { year, dept } = params;
     if (!year || !dept) {
       invalid('参数无效');
@@ -47,6 +54,7 @@ export const nominateByWorkName = form(
   z.object({ workName: z.string().min(1, '不能为空') }),
   async ({ workName }, issue) => {
     const { locals, params } = getRequestEvent();
+    await requireVoter(locals);
     const { year, dept } = params;
     if (!year || !dept) {
       invalid('参数无效');

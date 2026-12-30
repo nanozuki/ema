@@ -18,10 +18,10 @@ export interface WorkRepository {
 }
 
 export interface VoterRepository {
-  findVoter(name: string): Promise<Voter | undefined>;
-  createVoter(name: string, password: string): Promise<Voter>;
-  setPassword(name: string, password: string): Promise<Voter>;
-  verifyPassword(name: string, password: string): Promise<Voter | undefined>;
+  // Returns the id of the voter linked to an exodus.ing user.
+  findVoterIdByExodusUser(exodusUserId: string): Promise<number | undefined>;
+  // Returns the id of the voter linked to an exodus.ing user, creating the voter when there is none.
+  ensureVoterForExodusUser(exodusUserId: string): Promise<number>;
 }
 
 export interface VoteItem {

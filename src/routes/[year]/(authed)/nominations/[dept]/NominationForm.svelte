@@ -67,9 +67,11 @@
             {@const nominated = nominatedNames.has(work.name)}
             <form
               class="w-full"
-              {...form.enhance(async ({ form, submit }) => {
+              {...form.enhance(async ({ form: element, submit }) => {
                 await submit();
-                form.reset();
+                // A refused nomination keeps the dialog open so its reason shows.
+                if (form.fields.allIssues()?.length) return;
+                element.reset();
                 dialog.open = false;
               })}
             >
@@ -110,11 +112,15 @@
           <form
             {...nominateByWorkName.enhance(async ({ form, submit }) => {
               await submit();
+              if (nominateByWorkName.fields.allIssues()?.length) return;
               form.reset();
               dialog.open = false;
             })}
           >
             <input type="hidden" name="workName" value={keyword} />
+            {#each nominateByWorkName.fields.allIssues() ?? [] as issue}
+              <p class="text-sm text-rose">{issue.message}</p>
+            {/each}
             <button
               type="submit"
               disabled={searchResource.loading || nominateByWorkName.pending > 0}

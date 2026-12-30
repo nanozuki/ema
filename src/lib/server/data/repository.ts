@@ -1,4 +1,4 @@
-import type { Ceremony, Vote, Voter, Work } from '$lib/domain/entity';
+import type { Ceremony, Vote, Work } from '$lib/domain/entity';
 import { Err } from '$lib/domain/errors';
 import type { Department } from '$lib/domain/value';
 import type {
@@ -9,7 +9,6 @@ import type {
   VoterRepository,
   WorkRepository,
 } from '$lib/server/adapter';
-import bcrypt from 'bcryptjs';
 import { and, desc, eq, gte, or, sql } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import { ceremony, rankingInVote, vote, voter, work } from './schema';
@@ -191,67 +190,28 @@ export class WorkRepositoryImpl implements WorkRepository {
 export class VoterRepositoryImpl implements VoterRepository {
   constructor(private db: DrizzleD1Database) {}
 
-  async findVoter(name: string): Promise<Voter | undefined> {
+  async findVoterIdByExodusUser(exodusUserId: string): Promise<number | undefined> {
     const results = await Err.catch(
-      async () => await this.db.select().from(voter).where(eq(voter.name, name)),
-      (err) => Err.Database(`voter.getVoterByName(${name})`, err),
+      async () => await this.db.select({ id: voter.id }).from(voter).where(eq(voter.exodusUserId, exodusUserId)),
+      (err) => Err.Database(`voter.findVoterIdByExodusUser(${exodusUserId})`, err),
     );
-    if (results.length == 0) {
-      return undefined;
-    }
-    return {
-      id: results[0].id,
-      name: results[0].name,
-      hasPassword: results[0].passwordHash != null,
-    };
+    return results[0]?.id;
   }
 
-  async createVoter(name: string, password: string): Promise<Voter> {
-    const passwordHash = await Err.catch(
-      async () => await bcrypt.hash(password, 10),
-      (err) => Err.Internal('bcrypt.hash(password)', err),
+  async ensureVoterForExodusUser(exodusUserId: string): Promise<number> {
+    return await Err.catch(
+      async () => {
+        // `name` is unique and still holds the login names of voters from before exodus.ing sign-in, so a new voter
+        // gets a placeholder no login name can equal. Two requests at once insert one row: the second conflicts.
+        await this.db
+          .insert(voter)
+          .values({ name: `exodus:${exodusUserId}`, exodusUserId })
+          .onConflictDoNothing();
+        const rows = await this.db.select({ id: voter.id }).from(voter).where(eq(voter.exodusUserId, exodusUserId));
+        return rows[0].id;
+      },
+      (err) => Err.Database(`voter.ensureVoterForExodusUser(${exodusUserId})`, err),
     );
-    const result = await Err.catch(
-      async () => await this.db.insert(voter).values({ name, passwordHash }).returning({ id: voter.id }),
-      (err) => Err.Database(`voter.createVoter(${name}, ${password})`, err),
-    );
-    return { id: result[0].id, name, hasPassword: true };
-  }
-
-  async setPassword(name: string, password: string): Promise<Voter> {
-    const passwordHash = await Err.catch(
-      async () => await bcrypt.hash(password, 10),
-      (err) => Err.Internal('bcrypt.hash(password)', err),
-    );
-    const result = await Err.catch(
-      async () =>
-        await this.db.update(voter).set({ passwordHash }).where(eq(voter.name, name)).returning({ id: voter.id }),
-      (err) => Err.Database(`voter.setPassword(${name}, ${password})`, err),
-    );
-    return { id: result[0].id, name, hasPassword: true };
-  }
-
-  async verifyPassword(name: string, password: string): Promise<Voter | undefined> {
-    const results = await Err.catch(
-      async () => await this.db.select().from(voter).where(eq(voter.name, name)),
-      (err) => Err.Database(`voter.verifyPassword(${name}, ${password})`, err),
-    );
-    const passwordHash = results[0] && results[0].passwordHash;
-    if (!passwordHash) {
-      return undefined;
-    }
-    const equal = await Err.catch(
-      async () => await bcrypt.compare(password, passwordHash),
-      (err) => Err.Internal('bcrypt.compare(password, passwordHash)', err),
-    );
-    if (!equal) {
-      return undefined;
-    }
-    return {
-      id: results[0].id,
-      name: results[0].name,
-      hasPassword: true,
-    };
   }
 }
 
